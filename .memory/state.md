@@ -2,7 +2,7 @@
 
 Last update: 2026-12-27
 
-## Current state (commit `58c3e86`, branch `freebuff/f0c182e64a288bacff5949b8`)
+## Current state (branch `freebuff/f0c182e64a288bacff5949b8`)
 - Windows CI is green: run `52174139206`.
   - `cargo test -p aura-mods -p aura-agility`: 40 passed.
   - `cargo check -p larp -p aura-stubs`: passed.

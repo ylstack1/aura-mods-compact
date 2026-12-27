@@ -49,6 +49,29 @@
 - The old loader (`mods\*.dll|*.asi`) still exists and runs only with
   `LARP_LEGACY_MOD_LOAD=1`.
 
+## Directory listing is not merged
+
+- `FindFirstFileW` / `FindFirstFileExW` with a wildcard redirects the whole
+  folder to the first overlay folder that exists, so base entries in that
+  folder are not listed. A merged listing needs handle-level `FindNextFileW`
+  / `FindClose` hooks; this waits for the trace (spec Phase 2).
+
+## DLL search directories are not changed
+
+- Spec §4.4 step 1 (`AddDllDirectory` for `ENGINE_DIR` and `APP_ROOT`) is not
+  done. Proxies and plugins load by full path. Changing the default search
+  order could change how graphics DLLs are found, so it is left as it is.
+
+## `dlclist.xml` generation
+
+- The generated overlay is made once per run on the first `dlclist.xml`
+  request, and a stale file from an earlier run is deleted at startup. If the
+  game's original `dlclist.xml` cannot be read as a file, the generation is
+  skipped (logged once) and the original is served.
+- Negative lookup cache: missing overlay parent folders are remembered for the
+  rest of the run. A mod folder created while the game runs is not seen until
+  the next start; a removed overlay file restores the original immediately.
+
 ## Open decisions from the spec
 
 - Phase 3 in-guest detours (fiDevice, streamer, packfile tables, RPF signature

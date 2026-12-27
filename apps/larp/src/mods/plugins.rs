@@ -10,6 +10,7 @@
 //! mapped image. The `ViceHook.dll` delegation rule of the old loader still
 //! applies. `.luau` files are only reported: AURA has no Lua runtime.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use crate::mods::{ModEvent, load_folders, log, win};
@@ -68,28 +69,37 @@ fn plugin_folder(dir: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
+/// Reports `.luau` files in the plugin folders (top level, deduplicated by
+/// lower-case name). AURA has no Lua runtime, so they are only logged.
+fn report_luau(plugin_dirs: &[PathBuf]) -> Vec<(String, String)> {
+    let mut results = Vec::new();
+    let mut seen = HashSet::new();
+    for dir in plugin_dirs {
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if !path.is_file()
+                || !path
+                    .extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("luau"))
+            {
+                continue;
+            }
+            let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            if !seen.insert(name.to_ascii_lowercase()) {
+                continue;
+            }
+            log::write(&format!("plugin {name}: .luau found in {}; no Lua host loaded", dir.display()));
+            results.push((name, "found, no Lua host loaded (detect only)".to_owned()));
+        }
+    }
+    results
+}
+
 /// Loads `.asi` plugins from the plugin folders, in order, deduplicated by
 /// lower-case file name. Returns `(name, result)` lines.
 pub fn load_late(plugin_dirs: &[PathBuf]) -> Vec<(String, String)> {
-    let mut results = Vec::new();
+    let mut results = report_luau(plugin_dirs);
     let folders: Vec<Vec<PathBuf>> = plugin_dirs.iter().map(|dir| plugin_folder(dir)).collect();
-    if let Some(dir) = plugin_dirs.first() {
-        for dir in plugin_dirs {
-            for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-                let path = entry.path();
-                if path.is_file()
-                    && path
-                        .extension()
-                        .is_some_and(|e| e.eq_ignore_ascii_case("luau"))
-                {
-                    let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-                    results.push((name.clone(), "found, no Lua host loaded (detect only)".to_owned()));
-                    log::write(&format!("plugin {name}: .luau found in {}; no Lua host loaded", dir.display()));
-                }
-            }
-        }
-        let _ = dir;
-    }
     load_folders(folders, |path| win::load_library(path).map(|_| ()), |event| match event {
         ModEvent::Loaded(path) => {
             let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();

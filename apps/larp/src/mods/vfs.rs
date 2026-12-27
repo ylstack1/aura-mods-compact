@@ -13,7 +13,7 @@
 use std::cell::Cell;
 use std::collections::HashSet;
 use std::ffi::c_void;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use aura_mods::addons;
@@ -78,6 +78,12 @@ struct VfsState {
     trace: bool,
     seen: Mutex<HashSet<String>>,
     gen_lock: Mutex<()>,
+    /// The generated `dlclist.xml` was made (or its source could not be read)
+    /// during this run; a stale file from an earlier run is never reused.
+    generated_done: AtomicBool,
+    /// Lower-case folder paths that do not exist; a mods tree that is not
+    /// there costs no repeated file checks per open (spec Phase 2).
+    missing_dirs: Mutex<HashSet<String>>,
     device_map: Vec<(String, String)>,
 }
 
@@ -145,11 +151,36 @@ fn host_path(path: &str) -> std::path::PathBuf {
     }
 }
 
-fn usable_file(path: &str) -> bool {
-    std::fs::metadata(host_path(path)).is_ok_and(|m| m.is_file() && m.len() > 0)
+/// True when the parent folder of `path` exists. Missing parents are
+/// remembered for the rest of the run (spec Phase 2: negative lookup cache),
+/// so a game folder with no mods overlay costs one directory check per tree.
+fn parent_dir_exists(state: &VfsState, path: &str) -> bool {
+    let Some(parent) = path.rsplit_once('\\').map(|(dir, _)| dir) else {
+        return true;
+    };
+    let key = parent.to_ascii_lowercase();
+    let Ok(mut missing) = state.missing_dirs.lock() else {
+        return true;
+    };
+    if missing.contains(&key) {
+        return false;
+    }
+    let exists = std::fs::metadata(host_path(parent)).is_ok_and(|m| m.is_dir());
+    if !exists {
+        missing.insert(key);
+    }
+    exists
 }
 
-fn usable_any(path: &str) -> bool {
+fn usable_file(state: &VfsState, path: &str) -> bool {
+    parent_dir_exists(state, path)
+        && std::fs::metadata(host_path(path)).is_ok_and(|m| m.is_file() && m.len() > 0)
+}
+
+fn usable_any(state: &VfsState, path: &str) -> bool {
+    if !parent_dir_exists(state, path) {
+        return false;
+    }
     match std::fs::metadata(host_path(path)) {
         Ok(m) if m.is_dir() => true,
         Ok(m) if m.is_file() => m.len() > 0,
@@ -157,8 +188,21 @@ fn usable_any(path: &str) -> bool {
     }
 }
 
-fn usable_dir(path: &str) -> bool {
-    std::fs::metadata(host_path(path)).is_ok_and(|m| m.is_dir())
+fn usable_dir(state: &VfsState, path: &str) -> bool {
+    parent_dir_exists(state, path)
+        && std::fs::metadata(host_path(path)).is_ok_and(|m| m.is_dir())
+}
+
+/// True when the file's first byte is a NUL: an incomplete copy (spec §4.5
+/// step 8). Only read for the candidate that would be chosen.
+fn starts_with_nul(path: &str) -> bool {
+    use std::io::Read;
+    let mut byte = [0u8; 1];
+    match std::fs::File::open(host_path(path)).and_then(|mut file| file.read(&mut byte)) {
+        Ok(1) => byte[0] == 0,
+        Ok(_) => false,
+        Err(_) => true,
+    }
 }
 
 fn write_generated_dlclist(state: &VfsState, relative: &str) {
@@ -168,19 +212,25 @@ fn write_generated_dlclist(state: &VfsState, relative: &str) {
     if state.cfg.addon_names.is_empty() {
         return;
     }
-    if std::fs::metadata(generated).is_ok_and(|m| m.is_file() && m.len() > 0) {
+    if state.generated_done.load(Ordering::Acquire) {
         return;
     }
     let Ok(_guard) = state.gen_lock.try_lock() else {
         return;
     };
-    if std::fs::metadata(generated).is_ok_and(|m| m.is_file() && m.len() > 0) {
+    if state.generated_done.load(Ordering::Acquire) {
         return;
     }
+    // Mark done in every path: the generated file is made once per run and
+    // a failure is logged once, not on every open.
+    state.generated_done.store(true, Ordering::Release);
     let source = format!(r"{}\{}", state.cfg.game_root.trim_end_matches(['\\', '/']), relative);
-    let Ok(original) = std::fs::read_to_string(host_path(&source)) else {
-        log::write(&format!("dlclist: cannot read original {source}; no generated overlay"));
-        return;
+    let original = match std::fs::read_to_string(host_path(&source)) {
+        Ok(text) => text,
+        Err(e) => {
+            log::write(&format!("dlclist: cannot read original {source}: {e}; no generated overlay"));
+            return;
+        }
     };
     let injected = addons::inject_dlclist(&original, &state.cfg.addon_names);
     let target = host_path(generated);
@@ -216,7 +266,14 @@ fn redirect_file(raw: &str, api: &str) -> Option<String> {
         write_generated_dlclist(state, &candidates.relative);
     }
     for candidate in &candidates.paths {
-        if usable_file(candidate) {
+        if usable_file(state, candidate) {
+            if starts_with_nul(candidate) {
+                log::write(&format!(
+                    "skip overlay {} for {}: file starts with NUL (incomplete copy); using the original",
+                    candidate, candidates.relative
+                ));
+                return None;
+            }
             if state.trace && note_once(state, format!("trace:{api}:{raw}")) {
                 log::write(&format!(
                     "trace {api}: {} -> {}",
@@ -244,7 +301,7 @@ fn redirect_existing(raw: &str, api: &str) -> Option<String> {
         write_generated_dlclist(state, &candidates.relative);
     }
     for candidate in &candidates.paths {
-        if usable_any(candidate) {
+        if usable_any(state, candidate) {
             if state.trace && note_once(state, format!("trace:{api}:{raw}")) {
                 log::write(&format!("trace {api}: {} -> {}", candidates.relative, candidate));
             }
@@ -279,7 +336,7 @@ fn redirect_find(raw: &str, api: &str) -> Option<String> {
         }
         let candidates = path::candidates(dir_request, &state.cfg)?;
         for candidate in &candidates.paths {
-            if usable_dir(candidate) {
+            if usable_dir(state, candidate) {
                 let target = format!(r"{}\{}", candidate.trim_end_matches(['\\', '/']), pattern);
                 if state.trace && note_once(state, format!("trace:{api}:{raw}")) {
                     log::write(&format!("trace {api}: {} -> {}", candidates.relative, target));
@@ -827,6 +884,8 @@ pub fn install(cfg: OverlayConfig, trace: bool) -> Vec<(String, String)> {
             trace,
             seen: Mutex::new(HashSet::new()),
             gen_lock: Mutex::new(()),
+            generated_done: AtomicBool::new(false),
+            missing_dirs: Mutex::new(HashSet::new()),
             device_map: device_map(),
         };
         let _ = STATE.set(state);

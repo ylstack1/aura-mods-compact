@@ -223,6 +223,19 @@ fn build_overlay(
         }
     }
 
+    // A generated dlclist from an earlier run can be stale (packs removed or
+    // added since). Delete it now; the hook layer regenerates it once per run
+    // on the first `dlclist.xml` request when add-on packs exist.
+    let generated_dlclist = data_dir
+        .join("aura")
+        .join("generated")
+        .join("dlclist")
+        .join("dlclist.xml");
+    let has_addons = !addon_names.is_empty();
+    if has_addons {
+        let _ = std::fs::remove_file(&generated_dlclist);
+    }
+
     Ok(OverlayConfig {
         app_root: app_root_s,
         game_root: game_root_s,
@@ -233,15 +246,7 @@ fn build_overlay(
         addon_names,
         stream_dir: Some(layout.stream_dir.to_string_lossy().into_owned()),
         stream_index,
-        dlclist_generated: Some(
-            data_dir
-                .join("aura")
-                .join("generated")
-                .join("dlclist")
-                .join("dlclist.xml")
-                .to_string_lossy()
-                .into_owned(),
-        ),
+        dlclist_generated: has_addons.then(|| generated_dlclist.to_string_lossy().into_owned()),
     })
 }
 
