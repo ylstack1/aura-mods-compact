@@ -103,7 +103,17 @@ jobs:
           } else {
             Write-Host 'No D3D12 folder in the repository checkout (release packages put it in bin\D3D12).'
           }
-          cargo test -p aura-stubs --test agility_exports -- --nocapture
+          $ErrorActionPreference = 'Continue'
+          cargo test -p aura-stubs --test agility_exports -- --nocapture 2>&1 | Tee-Object -FilePath test.log | Out-Null
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            $lines = Get-Content test.log
+            $tail = ($lines | Select-Object -Last 20) -join '%0A'
+            Write-Host "::error title=agility-export-test::$tail"
+            $lines | Select-Object -Last 40 | ForEach-Object { Write-Host $_ }
+            exit $code
+          }
+          Write-Host 'agility export test ok'
       - name: Upload build logs on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -112,5 +122,6 @@ jobs:
           path: |
             check.log
             build.log
+            test.log
             target/release/*.exe
           if-no-files-found: ignore

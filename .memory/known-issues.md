@@ -15,8 +15,19 @@
 ## The launcher runs the CLI, not a title-only entry
 
 - The stub exe must answer `run ...`, `nv-profile`, `config`, `zip-logs`, etc.
-  `aura_core::cli_main(stub_profile)` keeps the whole existing CLI; the stubs
-  only call `aura_agility::choose()` and then `cli_main`.
+  `aura_core::cli_main(stub_profile)` keeps the whole existing CLI.
+- Stubs do not link the engine statically: each stub loads `aura_core.dll`
+  from its own folder with `LoadLibraryW` and calls the exported
+  `RunAuraEngine(const wchar_t*)` (C ABI, profile name `AURA`/`VODKA`/`LARP`).
+  This keeps one shared engine DLL and puts the Agility exports on the stub
+  exe, as Windows requires.
+
+## Agility exports moved to the stubs
+
+- `D3D12SDKVersion` and `D3D12SDKPath` (`.\\D3D12\\`) are now in
+  `crates/aura-agility` and linked into the stub exes. The stub `build.rs`
+  uses `/EXPORT:D3D12SDKVersion,DATA` and `/EXPORT:D3D12SDKPath,DATA`; the CI
+  test `agility_exports` checks the PE export tables.
 
 ## `D` drive is not treated as a title drive
 

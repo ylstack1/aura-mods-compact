@@ -8,11 +8,29 @@ this branch). Jobs:
 1. `windows-unit` — `cargo test -p aura-mods -p aura-agility` on
    `windows-latest`. Covers config parser, path normalizer, overlay priority,
    add-on scan, `dlclist.xml` injection, layout, Agility version parsing.
-2. `windows-build` — `cargo build --release -p larp -p aura-stubs` on
-   `windows-latest`, then checks with `dumpbin /EXPORTS` that `aura.exe`,
-   `vodka.exe`, `larp.exe` export `D3D12SDKVersion` and `D3D12SDKPath`, and
-   that `aura.exe` is next to `D3D12\D3D12Core.dll` when the folder is copied
-   beside it (Agility folder check).
+2. `windows-build` — on `windows-latest`:
+   - `cargo check -p larp -p aura-stubs` (full Windows type-check);
+   - `cargo build --release -p larp -p aura-stubs` (builds `aura_core.dll`,
+     `aura.exe`, `vodka.exe`, `larp.exe`);
+   - checks all four files exist;
+   - copies `D3D12\` beside `target\release\aura.exe` when present in the
+     checkout (release packages already keep `D3D12\` in `bin\`);
+   - `cargo test -p aura-stubs --test agility_exports` — parses every stub PE
+     image and asserts the export table has `D3D12SDKVersion` and
+     `D3D12SDKPath`, and checks the path string is `.\D3D12\`.
+
+On failure the workflow adds `::error` annotations with the compiler lines and
+uploads `check.log`, `build.log` and the built exes as the
+`aura-phase0-build-logs` artifact.
+
+## Local (Linux) checks used while editing
+- `cargo test -p aura-mods -p aura-agility` — pure logic tests.
+- `cargo check -p aura-stubs --tests` — compiles the stub launcher and the
+  Agility test for Linux (the test itself needs Windows PE files).
+- Scratch crate at `/tmp/wincheck` that path-includes
+  `apps/larp/src/mods/{hook,win,log,profile,vfs}.rs` and runs
+  `cargo check --target x86_64-pc-windows-msvc` — catches Windows-only type
+  errors in those modules without the full shader build.
 
 ## On the user's Windows PC (game spikes, not possible in CI)
 
@@ -23,11 +41,14 @@ this branch). Jobs:
    `ModProfile=VODKA`, `EnableMods=1`, `EnablePlugins=1`.
 4. Trace the title's file opens: set `LARP_TRACE_FILES=1` (the launcher removes
    `LARP_*` env vars; launch `bin\aura.exe run ...` directly with the same
-   arguments, or add `[Mods]` support and check `aura_mods.log` after a run).
-   `aura_mods.log` then has one `trace <api>: <relative> -> ...` line per
-   distinct open; check whether a `dlclist.xml` line appears.
+   arguments), then check `aura_mods.log` (next to the exe) for
+   `trace <api>: <relative> -> ...` lines; check whether a `dlclist.xml` line
+   appears.
 5. Rebuilt `.rpf`: put a rebuilt `x64\...\*.rpf` in `mods\x64\...\` and see
    whether the title rejects it (signature check). Read `aura_mods.log` for the
    redirect line and the game's own message.
 6. `.asi` test plugin: place a DLL that scans `game_scarlett_master.exe` for a
    known byte pattern in `plugins\` and check that it loads and finds it.
+7. Window title / module name: place an `.asi` that logs `GetModuleFileNameW(NULL)`
+   and enumerates its own window titles, and check `AURA` / `VODKA` / `LARP`.
+8. Base game files must stay unchanged (hash the game folder before/after).

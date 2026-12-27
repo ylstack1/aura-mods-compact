@@ -32,7 +32,7 @@ fn every_stub_exports_both_agility_data_symbols() {
 
 #[test]
 fn agility_path_points_to_the_d3d12_folder_beside_the_stub() {
-    // The static is the C string Windows reads: `.\D3D12\`.
+    // The static is the C string Windows reads: `.\D3D12\` (as_bytes drops the NUL).
     let bytes = aura_agility::D3D12SDKPath.as_bytes();
-    assert_eq!(bytes, b".\\D3D12\\\0");
+    assert_eq!(bytes, b".\\D3D12\\");
 }

@@ -706,3 +706,39 @@ Changed:
   (no other change).
 - `apps/larp/src/mods.rs` / `host_name.rs`: split or reuse; keep existing tests.
 - `apps/larp/build.rs`: stub export link args if it moves; no shader changes.
+
+---
+
+## 9. Phase 0 findings (working notes)
+
+Filled as spikes complete. Game-dependent spikes are still open; see
+`.memory/testing.md` for the exact steps on Windows.
+
+### Done and confirmed
+
+- **Agility exports on the stub exes.** `D3D12SDKVersion` and
+  `D3D12SDKPath` (`.\D3D12\`) live in `crates/aura-agility` and are linked into
+  `aura.exe`, `vodka.exe`, `larp.exe`. The CI test `agility_exports` checks the
+  PE export table of each stub.
+- **Engine/stub split.** `aura_core.dll` carries the engine and CLI
+  (`RunAuraEngine`); the three stubs only choose the Agility version and load
+  the DLL beside themselves. The existing CLI (`run`, `nv-profile`, `config`,
+  `zip-logs`) is unchanged.
+- **Launcher layout deviation.** The real launcher runs `bin\aura.exe`, not
+  `engine\aura.exe`; `<ENGINE_DIR>` is `<APP_ROOT>\bin` and `D3D12\` stays
+  beside the exe. The launcher is not modified.
+- **Pure mod logic tested on Windows CI and Linux.** 40 unit tests
+  (`aura-mods` + `aura-agility`): `[Mods]` parsing and resolution, overlay
+  priority and path normalization, add-on scanning, `dlclist.xml` injection,
+  layout, Agility version parsing.
+- **Trace harness.** `LARP_TRACE_FILES=1` logs every distinct title file request
+  through the hooked APIs to `aura_mods.log`; this is the harness for the open
+  spikes below.
+
+### Still blocked (no game/GPU/launcher in the VM or CI)
+
+- Title file-open trace during startup and whether `dlclist.xml` is opened.
+- Rebuilt `.rpf` signature-check result.
+- `GetModuleFileNameW(NULL)` / window title / `.asi` pattern-scan seen by a real
+  plugin.
+- In-game overlay behavior, stability and no-write check on base game files.
