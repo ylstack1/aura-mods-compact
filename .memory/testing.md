@@ -34,6 +34,20 @@ uploads `check.log`, `build.log` and the built exes as the
 
 ## On the user's Windows PC (game spikes, not possible in CI)
 
+Smoke script: `tools/aura-mods-smoke.ps1` (PowerShell). It runs a short game
+start with the mod layer on (intro skipped, stopped after `-Seconds`), adds a
+temporary `[Mods]` to the settings file the engine reads (restored at the end),
+checks `aura_mods.log` and `logs\play.log`, and compares the game folder before
+and after. It writes `aura-mods-report-<date>.zip` in the AURA folder.
+
+```
+powershell -ExecutionPolicy Bypass -File tools\aura-mods-smoke.ps1 -AppRoot "C:\AURA"
+powershell -ExecutionPolicy Bypass -File tools\aura-mods-smoke.ps1 -AppRoot "C:\AURA" -AllProfiles -Seconds 20
+powershell -ExecutionPolicy Bypass -File tools\aura-mods-smoke.ps1 -AppRoot "C:\AURA" -Build -AsiPath C:\path\Test.asi -FullHash
+```
+
+The manual steps below are the fallback when the script cannot run.
+
 1. Build: `cargo build --release -p larp -p aura-stubs`.
 2. Copy `target\release\aura.exe`, `vodka.exe`, `larp.exe`, `aura_core.dll`
    and `D3D12\` into `<APP_ROOT>\bin\` (the launcher's folder).
