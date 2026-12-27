@@ -211,6 +211,32 @@ fn parse_budget_mb(value: &str) -> Result<u64, String> {
     }
 }
 
+/// C entry point called by the three stubs through `GetProcAddress` on
+/// `aura_core.dll`: `profile` is a NUL-terminated UTF-16 name
+/// (`AURA`, `VODKA`, `LARP`). Returns the process exit code.
+#[unsafe(no_mangle)]
+pub extern "C" fn RunAuraEngine(profile: *const u16) -> i32 {
+    let stub = if profile.is_null() {
+        aura_mods::Profile::Aura
+    } else {
+        let mut len = 0usize;
+        // SAFETY: the caller passes a NUL-terminated UTF-16 string.
+        while unsafe { *profile.add(len) } != 0 {
+            len += 1;
+        }
+        // SAFETY: len units were just checked to be readable.
+        let text = String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(profile, len) });
+        aura_mods::Profile::parse(&text).unwrap_or(aura_mods::Profile::Aura)
+    };
+    match cli_main(stub) {
+        Ok(()) => 0,
+        Err(error) => {
+            eprintln!("Error: {error:#}");
+            1
+        }
+    }
+}
+
 /// The engine entry point used by the three stubs (`aura.exe`, `vodka.exe`,
 /// `larp.exe`). `stub` is the profile of the stub exe: it is the `AUTO`
 /// profile for `[Mods] ModProfile`.

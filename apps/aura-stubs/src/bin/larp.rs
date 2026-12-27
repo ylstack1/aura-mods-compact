@@ -2,8 +2,5 @@
 
 fn main() {
     aura_agility::choose();
-    if let Err(error) = aura_core::cli_main(aura_mods::Profile::Larp) {
-        eprintln!("Error: {error:#}");
-        std::process::exit(1);
-    }
+    aura_stubs::launch("LARP");
 }

@@ -7,6 +7,9 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[lib]
+path = "src/lib.rs"
+
 [[bin]]
 name = "aura"
 path = "src/bin/aura.rs"
@@ -20,15 +23,11 @@ name = "larp"
 path = "src/bin/larp.rs"
 
 [dependencies]
-aura-core = { package = "larp", path = "../larp" }
 aura-agility = { path = "../../crates/aura-agility" }
-aura-mods = { path = "../../crates/aura-mods" }
+windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_System_LibraryLoader"] }
 
 [dev-dependencies]
 object.workspace = true
-
-[features]
-diagnostics = ["aura-core/diagnostics"]
 
 [lints]
 workspace = true

@@ -2,6 +2,8 @@
 //! after the engine split (Windows reads them from the main executable, not
 //! from `aura_core.dll`).
 
+use object::Object;
+
 #[test]
 fn every_stub_exports_both_agility_data_symbols() {
     for (var, bin) in [

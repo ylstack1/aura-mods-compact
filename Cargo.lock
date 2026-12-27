@@ -86,9 +86,8 @@ name = "aura-stubs"
 version = "0.1.0"
 dependencies = [
  "aura-agility",
- "aura-mods",
- "larp",
  "object",
+ "windows-sys",
 ]
 
 [[package]]
