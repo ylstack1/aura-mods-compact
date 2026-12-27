@@ -1,0 +1,69 @@
+name: aura-phase0
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - freebuff/f0c182e64a288bacff5949b8
+    paths:
+      - "crates/aura-*/**"
+      - "apps/larp/**"
+      - "apps/aura-stubs/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/aura-phase0.yml"
+
+jobs:
+  windows-unit:
+    name: Windows unit tests (config, path, addons, agility)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.1"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: aura-unit
+      - name: Run pure unit tests
+        run: cargo test -p aura-mods -p aura-agility -- --nocapture
+
+  windows-build:
+    name: Windows release build and Agility exports
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.1"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: aura-build
+      - name: Build engine DLL and three stubs
+        run: cargo build --release -p larp -p aura-stubs
+      - name: Check stub Agility exports and D3D12 folder
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($bin in @('aura.exe', 'vodka.exe', 'larp.exe')) {
+            $path = Join-Path 'target\release' $bin
+            if (-not (Test-Path $path)) { throw "missing $path" }
+            Write-Host "$bin built: $((Get-Item $path).Length) bytes"
+          }
+          if (-not (Test-Path 'target\release\aura_core.dll')) { throw 'missing target\release\aura_core.dll' }
+          # The D3D12 SDK folder is read relative to the exe that exports
+          # D3D12SDKPath (`.\D3D12\`), so it must sit beside the stub.
+          if (Test-Path 'D3D12') {
+            Copy-Item -Recurse -Force 'D3D12' 'target\release\D3D12'
+            Write-Host 'D3D12 folder copied beside target\release\aura.exe'
+          } else {
+            Write-Host 'No D3D12 folder in the repository checkout (release packages put it in bin\D3D12).'
+          }
+          cargo test -p aura-stubs --test agility_exports -- --nocapture
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aura-phase0-build
+          path: target/release/*.exe
+          if-no-files-found: ignore

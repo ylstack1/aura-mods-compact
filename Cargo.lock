@@ -74,6 +74,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d3fb67a6e08acf24fdeccbac2cb6ac4305825bd1f117462e0e6f2f193345ad56"
 
 [[package]]
+name = "aura-agility"
+version = "0.1.0"
+
+[[package]]
+name = "aura-mods"
+version = "0.1.0"
+
+[[package]]
+name = "aura-stubs"
+version = "0.1.0"
+dependencies = [
+ "aura-agility",
+ "aura-mods",
+ "larp",
+ "object",
+]
+
+[[package]]
 name = "blake3"
 version = "1.8.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -210,6 +228,8 @@ name = "larp"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "aura-agility",
+ "aura-mods",
  "blake3",
  "clap",
  "iced-x86",

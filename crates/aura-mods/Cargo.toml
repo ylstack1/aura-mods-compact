@@ -1,0 +1,13 @@
+[package]
+name = "aura-mods"
+description = "AURA mod loader configuration, path resolution and add-on overlay logic (no Windows APIs)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

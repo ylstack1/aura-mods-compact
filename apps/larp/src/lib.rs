@@ -4,7 +4,6 @@
 //! the user's cache directory (outside the repository).
 
 mod advisor;
-mod agility;
 mod census;
 mod copyback;
 mod header;
@@ -212,10 +211,12 @@ fn parse_budget_mb(value: &str) -> Result<u64, String> {
     }
 }
 
-fn main() -> Result<()> {
-    agility::choose();
+/// The engine entry point used by the three stubs (`aura.exe`, `vodka.exe`,
+/// `larp.exe`). `stub` is the profile of the stub exe: it is the `AUTO`
+/// profile for `[Mods] ModProfile`.
+pub fn cli_main(stub: aura_mods::Profile) -> Result<()> {
     larp_core::logging::init();
-    larp_tracy::thread_name("larp-main");
+    larp_tracy::thread_name("aura-main");
     larp_tracy::wait_for_profiler();
     let cli = Cli::parse();
     larp_core::i18n::initialize(cli.lang.as_deref());
@@ -279,9 +280,15 @@ fn main() -> Result<()> {
             // The start options chosen in the settings menu, where the
             // environment and the command line leave them.
             let (stream_budget, card_budget) = run::menu_choices(&exe, stream_budget, card_budget);
-            if let Some(host) = host {
-                advisor::check(heap);
-                mods::load_all(host);
+            if execute {
+                if let Some(host) = host {
+                    advisor::check(heap);
+                    mods::engine::start(stub, true, Some(host));
+                } else {
+                    mods::engine::start(stub, true, None);
+                }
+            } else {
+                mods::engine::start(stub, false, host);
             }
             run::run(
                 &exe,

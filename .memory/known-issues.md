@@ -1,0 +1,47 @@
+# Known issues and differences from the PRD/spec
+
+## Launcher layout is `bin\`, not `engine\`
+
+- The PRD/spec says the unmodified launcher starts `engine\aura.exe` and
+  `D3D12\` moves under `engine\`.
+- The real launcher in this repo (`distro/AURA/bin/launch-aura.ps1`) starts
+  `<APP_ROOT>\bin\aura.exe run "<title>" --execute ...` and also calls
+  `bin\aura.exe nv-profile` at start. `bin\D3D12\` is already the Agility SDK
+  folder beside the exe.
+- Implementation therefore treats `<ENGINE_DIR>` as `<APP_ROOT>\bin` (the stub
+  folder), which keeps the launcher unchanged. `engine\plugins` in the spec is
+  `<ENGINE_DIR>\plugins` = `<APP_ROOT>\bin\plugins`.
+
+## The launcher runs the CLI, not a title-only entry
+
+- The stub exe must answer `run ...`, `nv-profile`, `config`, `zip-logs`, etc.
+  `aura_core::cli_main(stub_profile)` keeps the whole existing CLI; the stubs
+  only call `aura_agility::choose()` and then `cli_main`.
+
+## `D` drive is not treated as a title drive
+
+- `files.rs` only mounts `G:` (title folder) and `T:` (temp). `D:` is a host
+  drive on many PCs, so only `G:` is mapped by drive alone; `D:\...` is mapped
+  only when the absolute path is under `GAME_ROOT`.
+
+## `GetModuleFileNameW(NULL)` for the title
+
+- The title's own `GetModuleFileName(NULL)` is HLE-bound in `kernel32.rs` and
+  returns the original title path. The spoof hook changes only what plugins,
+  proxies and trainers in the host see.
+
+## Plugin timing
+
+- `.asi` plugins load after the title image is mapped and imports are bound
+  (`run.rs`, just after `image.bind_imports`), not before mapping as the old
+  `mods::load_mods` did.
+- The old loader (`mods\*.dll|*.asi`) still exists and runs only with
+  `LARP_LEGACY_MOD_LOAD=1`.
+
+## Open decisions from the spec
+
+- Phase 3 in-guest detours (fiDevice, streamer, packfile tables, RPF signature
+  bypass) conflict with the no-guest-byte-patch constraint and are not built.
+- `.luau` is detect-and-log only (no Lua host exists).
+- `%LOCALAPPDATA%\larp\mods` is active for `LARP` and `ModProfile=AUTO`;
+  `%LOCALAPPDATA%\VODKA\mods` is active for `VODKA` only.

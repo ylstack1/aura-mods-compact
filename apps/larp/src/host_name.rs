@@ -64,6 +64,33 @@ fn rename_main_module(_name: &str) -> Option<()> {
     None
 }
 
+/// Keeps the main module under `name` for the rest of the process (profile
+/// spoofing). Returns `false` when the loader entry is not found.
+pub fn rename_permanently(name: &str) -> bool {
+    #[cfg(windows)]
+    {
+        imp::rename_main_module_permanently(name)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = name;
+        false
+    }
+}
+
+/// Sets `ProcessParameters->ImagePathName` to the current path under `name`.
+pub fn set_image_path(name: &str) -> bool {
+    #[cfg(windows)]
+    {
+        imp::set_process_image_path(name)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = name;
+        false
+    }
+}
+
 /// Keeps the main module under `LARP_HOST_NAME` until dropped (see `apply`).
 pub struct Guard {
     /// Held for its drop, which restores the main module's name.
@@ -209,6 +236,44 @@ mod imp {
             length,
             maximum_length: length + 2,
             buffer,
+        }
+    }
+
+    /// The main module under another file name for the rest of the process.
+    pub fn rename_main_module_permanently(name: &str) -> bool {
+        match rename_main_module(name) {
+            Some(renamed) => {
+                std::mem::forget(renamed);
+                true
+            }
+            None => false,
+        }
+    }
+
+    const PEB_PROCESS_PARAMETERS: usize = 0x20;
+    const PP_IMAGE_PATH_NAME: usize = 0x60;
+
+    /// Replaces `PEB->ProcessParameters->ImagePathName` with the current
+    /// image path under `name` (same folder). `false` if the fields cannot
+    /// be read. The new buffer is leaked so readers never see freed memory.
+    pub fn set_process_image_path(name: &str) -> bool {
+        let _lock = LoaderLock::take();
+        // SAFETY: the PEB and its process parameters are the process' own;
+        // the image path is an UNICODE_STRING whose buffer is readable.
+        unsafe {
+            let peb = peb();
+            let params = *(peb.add(PEB_PROCESS_PARAMETERS) as *const *mut u8);
+            if params.is_null() {
+                return false;
+            }
+            let field = params.add(PP_IMAGE_PATH_NAME) as *mut UnicodeString;
+            let current = *field;
+            if current.buffer.is_null() {
+                return false;
+            }
+            let old: &[u16] = std::slice::from_raw_parts(current.buffer, usize::from(current.length / 2));
+            field.write(leaked(super::with_file_name(old, name)));
+            true
         }
     }
 

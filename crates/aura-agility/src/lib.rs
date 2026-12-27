@@ -51,6 +51,12 @@ pub fn choose() {
     eprintln!("D3D12 runtime: asking Windows for SDK version {version} ({why})");
 }
 
+/// The version [`choose`] left in the exported [`D3D12SDKVersion`]. Read it
+/// after calling `choose` (the stub calls it first) for the startup log.
+pub fn chosen_version() -> u32 {
+    D3D12SDKVersion.load(Ordering::Relaxed)
+}
+
 /// The Agility SDK version of a `D3D12Core.dll` (its file version is
 /// `1.<sdk>.<patch>.0`, e.g. 1.620.2.0): from its `VS_FIXEDFILEINFO`.
 fn agility_version(dll: &[u8]) -> Option<u32> {
@@ -121,6 +127,14 @@ fn exported_sdk_version(dll: &[u8]) -> Option<u32> {
 pub struct Path(*const u8);
 // SAFETY: it points to a constant.
 unsafe impl Sync for Path {}
+
+impl Path {
+    /// The NUL-terminated path bytes (without the NUL).
+    pub fn as_bytes(&self) -> &'static [u8] {
+        // SAFETY: the field points to a constant C string.
+        unsafe { std::ffi::CStr::from_ptr(self.0.cast()) }.to_bytes()
+    }
+}
 
 #[unsafe(no_mangle)]
 #[used]

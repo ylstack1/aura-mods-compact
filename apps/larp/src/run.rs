@@ -133,6 +133,9 @@ pub fn run(
     }
     let exe_name = exe.file_name().unwrap_or_default().to_string_lossy();
     show(&exe_name, image.bind_imports(&with_dlls, policy)?);
+    // The title image is mapped and its imports are bound: load `.asi`
+    // plugins now so their pattern scans see it (no-op when mods are off).
+    crate::mods::engine::on_title_mapped();
     if !execute {
         println!("not executing (pass --execute to start the title)");
         return Ok(());

@@ -15,6 +15,14 @@
 //! - `LARP_HOST_NAME=<file name>` (`host_name`): the main module goes by that name while all of
 //!   the above load, for mods that only start in a host program they know.
 
+pub mod engine;
+mod hook;
+pub mod log;
+mod plugins;
+mod profile;
+mod vfs;
+mod win;
+
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;

@@ -1,11 +1,15 @@
 [package]
 name = "larp"
-description = "Command-line front end: inspect, census, convert, run."
+description = "AURA shared engine (aura_core.dll): inspect, census, convert, run."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
+
+[lib]
+name = "aura_core"
+crate-type = ["rlib", "cdylib"]
 
 [dependencies]
 larp-core.workspace = true
@@ -17,6 +21,8 @@ larp-game.workspace = true
 # Only for the diagnostics build's counting allocator (`main.rs` `HEAP`).
 larp-gpu.workspace = true
 mimalloc.workspace = true
+aura-mods = { path = "../../crates/aura-mods" }
+aura-agility = { path = "../../crates/aura-agility" }
 anyhow.workspace = true
 blake3.workspace = true
 iced-x86.workspace = true
@@ -25,7 +31,18 @@ clap.workspace = true
 walkdir.workspace = true
 larp-tracy.workspace = true
 tracing.workspace = true
-windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_System_LibraryLoader", "Win32_System_SystemInformation"] }
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_System_LibraryLoader",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Memory",
+    "Win32_System_IO",
+    "Win32_Storage_FileSystem",
+    "Win32_Security",
+    "Win32_UI_WindowsAndMessaging",
+] }
 
 [features]
 # Debug-level logs and the debugging switches (frame capture, stack dumps,

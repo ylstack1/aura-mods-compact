@@ -1,0 +1,34 @@
+[package]
+name = "aura-stubs"
+description = "Three small launchers (aura.exe, vodka.exe, larp.exe) that call the shared aura_core.dll engine."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "aura"
+path = "src/bin/aura.rs"
+
+[[bin]]
+name = "vodka"
+path = "src/bin/vodka.rs"
+
+[[bin]]
+name = "larp"
+path = "src/bin/larp.rs"
+
+[dependencies]
+aura-core = { package = "larp", path = "../larp" }
+aura-agility = { path = "../../crates/aura-agility" }
+aura-mods = { path = "../../crates/aura-mods" }
+
+[dev-dependencies]
+object.workspace = true
+
+[features]
+diagnostics = ["aura-core/diagnostics"]
+
+[lints]
+workspace = true
