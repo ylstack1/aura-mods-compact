@@ -6,3 +6,5 @@ pub mod addons;
 pub mod config;
 pub mod layout;
 pub mod path;
+
+pub use config::Profile;

@@ -188,7 +188,7 @@ fn tag_window(pid: u32, tag: &str) -> bool {
         EnumWindows, GW_OWNER, GetWindow, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible,
         SetWindowTextW,
     };
-    use windows_sys::Win32::Foundation::BOOL;
+    use windows_sys::core::BOOL;
 
     struct Search<'a> {
         pid: u32,

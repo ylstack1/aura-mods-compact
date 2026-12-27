@@ -97,7 +97,7 @@ pub fn detour(target: usize, replacement: usize) -> Result<Detour, String> {
     }
     // SAFETY: our page is writable and executable; the vector is live.
     unsafe {
-        std::ptr::copy_nonoverlapping(code_bytes.as_ptr(), tramp, code_bytes.len());
+        std::ptr::copy_nonoverlapping(code_bytes.as_ptr(), tramp.cast::<u8>(), code_bytes.len());
     }
 
     // Absolute jump at the target: FF 25 00 00 00 00 <replacement u64>.

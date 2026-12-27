@@ -49,7 +49,14 @@ jobs:
           $code = $LASTEXITCODE
           if ($code -ne 0) {
             $lines = Get-Content check.log
-            $errors = $lines | Where-Object { $_ -match '^\s*(error|warning: unused)' } | Select-Object -Last 25
+            $errors = @()
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+              if ($lines[$i] -match '^error') {
+                $errors += $lines[$i]
+                for ($j = 1; $j -le 3 -and ($i + $j) -lt $lines.Count; $j++) { $errors += $lines[$i + $j] }
+              }
+            }
+            $errors = $errors | Select-Object -Last 40
             $body = ($errors -join '%0A')
             Write-Host "::error title=cargo-check::$body"
             $lines | Select-Object -Last 60 | ForEach-Object { Write-Host $_ }
@@ -64,7 +71,14 @@ jobs:
           $code = $LASTEXITCODE
           if ($code -ne 0) {
             $lines = Get-Content build.log
-            $errors = $lines | Where-Object { $_ -match '^\s*(error|error\[)' } | Select-Object -Last 25
+            $errors = @()
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+              if ($lines[$i] -match '^error') {
+                $errors += $lines[$i]
+                for ($j = 1; $j -le 3 -and ($i + $j) -lt $lines.Count; $j++) { $errors += $lines[$i + $j] }
+              }
+            }
+            $errors = $errors | Select-Object -Last 40
             $body = ($errors -join '%0A')
             Write-Host "::error title=cargo-build::$body"
             $lines | Select-Object -Last 80 | ForEach-Object { Write-Host $_ }
