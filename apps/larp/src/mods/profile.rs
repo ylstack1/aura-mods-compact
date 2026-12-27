@@ -117,14 +117,14 @@ pub fn apply(resolved: &Resolved) -> Vec<(String, String)> {
                 "GetModuleFileNameW",
                 "kernelbase.dll",
                 "GetModuleFileNameW",
-                hook_get_module_file_name_w as *const () as usize,
+                hook_get_module_file_name_w as usize,
                 &ORIG_GET_MODULE_FILE_NAME_W,
             ),
             (
                 "GetModuleFileNameA",
                 "kernelbase.dll",
                 "GetModuleFileNameA",
-                hook_get_module_file_name_a as *const () as usize,
+                hook_get_module_file_name_a as usize,
                 &ORIG_GET_MODULE_FILE_NAME_A,
             ),
         ] {

@@ -31,6 +31,8 @@ jobs:
   windows-build:
     name: Windows release build and Agility exports
     runs-on: windows-latest
+    env:
+      CARGO_TERM_COLOR: never
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@master
@@ -39,8 +41,36 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: aura-build
+      - name: Type-check engine and stubs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          cargo check -p larp -p aura-stubs 2>&1 | Tee-Object -FilePath check.log | Out-Null
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            $lines = Get-Content check.log
+            $errors = $lines | Where-Object { $_ -match '^\s*(error|warning: unused)' } | Select-Object -Last 25
+            $body = ($errors -join '%0A')
+            Write-Host "::error title=cargo-check::$body"
+            $lines | Select-Object -Last 60 | ForEach-Object { Write-Host $_ }
+            exit $code
+          }
+          Write-Host 'cargo check ok'
       - name: Build engine DLL and three stubs
-        run: cargo build --release -p larp -p aura-stubs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          cargo build --release -p larp -p aura-stubs 2>&1 | Tee-Object -FilePath build.log | Out-Null
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            $lines = Get-Content build.log
+            $errors = $lines | Where-Object { $_ -match '^\s*(error|error\[)' } | Select-Object -Last 25
+            $body = ($errors -join '%0A')
+            Write-Host "::error title=cargo-build::$body"
+            $lines | Select-Object -Last 80 | ForEach-Object { Write-Host $_ }
+            exit $code
+          }
+          Write-Host 'cargo build ok'
       - name: Check stub Agility exports and D3D12 folder
         shell: pwsh
         run: |
@@ -64,6 +94,9 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: aura-phase0-build
-          path: target/release/*.exe
+          name: aura-phase0-build-logs
+          path: |
+            check.log
+            build.log
+            target/release/*.exe
           if-no-files-found: ignore

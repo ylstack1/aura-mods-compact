@@ -710,7 +710,7 @@ mod imp {
             "CreateFileW",
             "kernelbase.dll",
             "CreateFileW",
-            hook_create_file_w as *const () as usize,
+            hook_create_file_w as usize,
             &ORIG.create_file_w,
             &mut results,
         );
@@ -718,7 +718,7 @@ mod imp {
             "CreateFileA",
             "kernelbase.dll",
             "CreateFileA",
-            hook_create_file_a as *const () as usize,
+            hook_create_file_a as usize,
             &ORIG.create_file_a,
             &mut results,
         );
@@ -726,7 +726,7 @@ mod imp {
             "CreateFile2",
             "kernelbase.dll",
             "CreateFile2",
-            hook_create_file2 as *const () as usize,
+            hook_create_file2 as usize,
             &ORIG.create_file2,
             &mut results,
         );
@@ -735,7 +735,7 @@ mod imp {
             "NtCreateFile",
             "ntdll.dll",
             "NtCreateFile",
-            hook_nt_create_file as *const () as usize,
+            hook_nt_create_file as usize,
             &ORIG.nt_create_file,
             &mut results,
         );
@@ -743,7 +743,7 @@ mod imp {
             "GetFileAttributesW",
             "kernelbase.dll",
             "GetFileAttributesW",
-            hook_get_attr_w as *const () as usize,
+            hook_get_attr_w as usize,
             &ORIG.get_attr_w,
             &mut results,
         );
@@ -751,7 +751,7 @@ mod imp {
             "GetFileAttributesA",
             "kernelbase.dll",
             "GetFileAttributesA",
-            hook_get_attr_a as *const () as usize,
+            hook_get_attr_a as usize,
             &ORIG.get_attr_a,
             &mut results,
         );
@@ -759,7 +759,7 @@ mod imp {
             "GetFileAttributesExW",
             "kernelbase.dll",
             "GetFileAttributesExW",
-            hook_get_attr_ex_w as *const () as usize,
+            hook_get_attr_ex_w as usize,
             &ORIG.get_attr_ex_w,
             &mut results,
         );
@@ -767,7 +767,7 @@ mod imp {
             "GetFileAttributesExA",
             "kernelbase.dll",
             "GetFileAttributesExA",
-            hook_get_attr_ex_a as *const () as usize,
+            hook_get_attr_ex_a as usize,
             &ORIG.get_attr_ex_a,
             &mut results,
         );
@@ -775,7 +775,7 @@ mod imp {
             "FindFirstFileW",
             "kernelbase.dll",
             "FindFirstFileW",
-            hook_find_first_w as *const () as usize,
+            hook_find_first_w as usize,
             &ORIG.find_first_w,
             &mut results,
         );
@@ -783,7 +783,7 @@ mod imp {
             "FindFirstFileExW",
             "kernelbase.dll",
             "FindFirstFileExW",
-            hook_find_first_ex_w as *const () as usize,
+            hook_find_first_ex_w as usize,
             &ORIG.find_first_ex_w,
             &mut results,
         );
