@@ -17,8 +17,9 @@ fn every_stub_exports_both_agility_data_symbols() {
         let exports: Vec<String> = file
             .exports()
             .expect("export table")
-            .iter()
-            .map(|e| String::from_utf8_lossy(e.name()).into_owned())
+            .filter_map(|e| e.ok())
+            .filter_map(|e| e.into_name().into_name())
+            .map(|name| String::from_utf8_lossy(&name).into_owned())
             .collect();
         for symbol in ["D3D12SDKVersion", "D3D12SDKPath"] {
             assert!(
